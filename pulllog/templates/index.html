@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PullLog</title>
+<link rel="icon" href="{{ url_for('static', filename='icon.png') }}">
+<link rel="manifest" href="{{ url_for('manifest') }}">
+<meta name="theme-color" content="#c8102e">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--mut:#667085;--line:#e3e6eb;--acc:#c8102e;
+--ok:#1f8a4c;--warn:#b7791f;--fail:#c8102e;--na:#98a2b3}
+@media (prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--fg:#e6e8ec;--mut:#98a2b3;--line:#2a2f3a;--acc:#ff4d5e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}h1 span{color:var(--acc)}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:28px;text-align:center;cursor:pointer;transition:.15s}
+#drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+#drop b{display:block;font-size:17px;margin-bottom:4px}
+#picked{color:var(--mut);margin-top:6px;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:end}
+label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:3px;flex:1;min-width:180px}
+input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+button{font:inherit;background:var(--acc);color:#fff;border:0;border-radius:6px;padding:9px 18px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600}
+.b{display:inline-block;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:600;color:#fff}
+.b.ok{background:var(--ok)}.b.warn{background:var(--warn)}.b.fail{background:var(--fail)}.b.n\/a{background:var(--na)}
+a{color:var(--acc)}
+.wrap{overflow-x:auto}
+details summary{cursor:pointer;color:var(--mut)}
+.res li{margin:4px 0}
+</style>
+</head>
+<body><main>
+<h1><span>Pull</span>Log</h1>
+<p class="sub">Drop CSV logs here. Each log is split into pulls, checked (knock, lambda, fuel pressure, boost, IAT) and opens in Grafana. Profile: {{ profile.title or profile.name }}.</p>
+
+{% if results %}
+<div class="card res"><b>Upload results</b><ul>
+{% for r in results %}
+  {% if r.error %}<li>{{ r.filename }}: <span class="b fail">not imported</span> {{ r.error }}</li>
+  {% else %}<li><span class="b {{ r.status }}">{{ r.status }}</span> {{ r.filename }}{% if r.duplicate %} (already stored){% endif %}
+    · <a href="{{ r.dashboard }}">dashboard</a> · <a href="{{ r.charts }}">3D charts</a> · <a href="{{ r.csv }}">CSV</a>
+    <ul>{% for c in r.checks if c.status in ('warn','fail') %}<li><span class="b {{ c.status }}">{{ c.status }}</span> {{ titles[c.rule] }}: {{ c.detail }}</li>{% endfor %}</ul></li>
+  {% endif %}
+{% endfor %}</ul></div>
+{% endif %}
+
+<form class="card" method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data">
+  <div id="drop"><b>Drop CSV files here</b>or tap to pick (several at once is fine)
+    <div id="picked"></div></div>
+  <input id="files" type="file" name="files" accept=".csv,text/csv" multiple hidden>
+  <div class="row">
+    <label>Tune / map
+      <select name="tune"><option value="">(not set)</option>{% for t in tunes %}<option>{{ t }}</option>{% endfor %}</select></label>
+    <label>…or a new tune name<input name="tune_new" placeholder="e.g. v0.2-95ron"></label>
+    <label style="flex:2">Notes<input name="notes" placeholder="fuel, weather, passenger, what changed"></label>
+    <button type="submit">Upload</button>
+  </div>
+</form>
+
+<div class="card wrap"><b>Logs</b>
+<table><tr><th>Log</th><th>Started</th><th>Length</th><th>Pulls</th><th>Tune</th><th>Checks</th><th></th></tr>
+{% for r in rows %}
+<tr><td>{{ r.filename }}<br><small style="color:var(--mut)">#{{ r.id }} · {{ r.source }}{% if r.notes %} · {{ r.notes }}{% endif %}</small></td>
+<td>{{ r.started_at.strftime('%Y-%m-%d %H:%M') if r.started_at else '' }}</td>
+<td>{{ '%.0f' % r.duration_s }} s</td><td>{{ r.n_pulls }}</td><td>{{ r.tune or '' }}</td>
+<td><span class="b {{ r.status }}">{{ r.status }}</span></td>
+<td><a href="{{ r.dash }}">dashboard</a> · <a href="{{ url_for('charts', log_id=r.id) }}">3D</a> · <a href="{{ url_for('download', log_id=r.id) }}">CSV</a>
+<details><summary>edit</summary><form method="post" action="{{ url_for('edit', log_id=r.id) }}">
+<input name="tune" value="{{ r.tune or '' }}" placeholder="tune"> <input name="notes" value="{{ r.notes or '' }}" placeholder="notes"> <button>Save</button></form></details></td></tr>
+{% else %}<tr><td colspan="7">No logs yet.</td></tr>{% endfor %}
+</table></div>
+<details class="card"><summary><b>Send logs from a phone, tablet or head unit</b></summary>
+<ol>
+<li><b>DashDeck:</b> it uploads its own logs (and SimosTools' when it can read them) by itself. Pair it once: <a href="/devices">Devices</a> → <i>Pair a device</i>, then type the code in DashDeck (Settings › Logs &amp; upload).</li>
+<li><b>Away from home:</b> the device needs a way back to this server, e.g. a VPN such as Tailscale or WireGuard. Don't open PullLog to the internet without <code>WEB_PASSWORD</code> and HTTPS.</li>
+<li><b>Share button:</b> open this page in Chrome, menu → <i>Install app</i>. Then in a file manager (or your logging app, if it offers Share), share a CSV → <i>PullLog</i>. It uploads and opens the charts.</li>
+<li><b>Automatic:</b> a WebDAV sync app (e.g. FolderSync) with an <i>upload only</i> folder pair: your logging app's folder → WebDAV <code>{{ request.host_url }}dav/</code>{% if dav_auth %} (user/password from the env file){% endif %}, sync on file change. Already-uploaded logs are listed there, so they are skipped; SimosTools CAN dumps are ignored.</li>
+</ol></details>
+<p class="sub">PullLog {{ version }} · profile {{ profile.name }} · API: <code>curl -H "Authorization: Bearer &lt;device token&gt;" -F file=@log.csv -F tune=v0.1 {{ request.host_url }}api/upload</code> (tokens: <a href="/devices">Devices</a>)</p>
+</main>
+<script>
+const d=document.getElementById('drop'),f=document.getElementById('files'),p=document.getElementById('picked');
+const show=()=>{p.textContent=[...f.files].map(x=>x.name).join(', ')};
+d.onclick=()=>f.click();f.onchange=show;
+['dragenter','dragover'].forEach(e=>d.addEventListener(e,ev=>{ev.preventDefault();d.classList.add('over')}));
+['dragleave','drop'].forEach(e=>d.addEventListener(e,ev=>{ev.preventDefault();d.classList.remove('over')}));
+d.addEventListener('drop',ev=>{f.files=ev.dataTransfer.files;show()});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}
+</script>
+</body></html>

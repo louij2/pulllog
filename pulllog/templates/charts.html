@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Log #{{ m.id }} charts · PullLog</title>
+<link rel="icon" href="{{ url_for('static', filename='icon.png') }}">
+<link rel="manifest" href="{{ url_for('manifest') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#f1f3f6;--panel:#fff;--ink:#121a23;--muted:#5a6572;--line:#d6dce3;--soft:#e8ecf1;
+--acc:#c8102e;--ok:#1f8a4c;--warn:#b7791f;--fail:#c8102e;--na:#98a3b0;
+--font-display:"Barlow Condensed","Arial Narrow",sans-serif;--font-body:"IBM Plex Sans",system-ui,sans-serif;--font-data:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1217;--panel:#151a21;--ink:#e5eaf0;--muted:#98a3b0;--line:#29313b;--soft:#1d242d;--acc:#ff4d5e}}
+:root[data-theme="dark"]{--bg:#0e1217;--panel:#151a21;--ink:#e5eaf0;--muted:#98a3b0;--line:#29313b;--soft:#1d242d;--acc:#ff4d5e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font-body)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+header{padding:28px 0 8px}
+.eyebrow{font:12px var(--font-data);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+h1{font:700 clamp(30px,5vw,48px)/1 var(--font-display);margin:8px 0 10px;word-break:break-all}
+h2{font:600 26px/1.1 var(--font-display);margin:0}
+.note{color:var(--muted);font-size:14px;margin:0;max-width:80ch}
+.links{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:6px}
+.links a{color:var(--acc)}
+.b{display:inline-block;border-radius:4px;padding:1px 8px;font:600 12px var(--font-body);color:#fff;vertical-align:middle}
+.b.ok{background:var(--ok)}.b.warn{background:var(--warn)}.b.fail{background:var(--fail)}.b.n\/a{background:var(--na)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0;display:grid;gap:10px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.controls label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{font:500 13px var(--font-body);color:var(--muted);background:transparent;border:0;padding:6px 11px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.plot{width:100%;height:520px;min-width:0}
+.plot.short{height:380px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pair>div{min-width:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.gridwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.hm{border-collapse:separate;border-spacing:2px;width:auto;min-width:100%;font:500 12px var(--font-data);font-variant-numeric:tabular-nums}
+table.hm th{position:sticky;background:var(--panel);font:500 11px var(--font-data);color:var(--muted);text-transform:none;letter-spacing:0;padding:4px 6px;border:0;text-align:center;white-space:nowrap}
+table.hm thead th{top:0;z-index:1}
+table.hm tbody th{left:0;z-index:1;text-align:right}
+table.hm td{min-width:46px;height:28px;padding:2px 4px;text-align:center;border:0;border-radius:3px;white-space:nowrap}
+table.hm td.empty{background:var(--soft)}
+table.hm td.thin{opacity:.45}
+table.hm .corner{color:var(--muted);font-size:10px;text-align:left}
+.legend{display:flex;align-items:center;gap:10px;font:12px var(--font-data);color:var(--muted);flex-wrap:wrap}
+.legend .bar{height:10px;width:220px;border-radius:3px}
+details.card summary{cursor:pointer;list-style:revert}
+@media (max-width:760px){.pair{grid-template-columns:1fr}.plot{height:420px}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="eyebrow">{{ profile.title or profile.name }} · log #{{ m.id }} · {{ m.started_at.strftime('%Y-%m-%d %H:%M') if m.started_at else '' }} · {{ m.tune or 'tune not set' }} · {{ m.n_pulls }} pull(s)</div>
+  <h1>{{ m.filename }} <span class="b {{ m.status }}">{{ m.status|upper }}</span></h1>
+  {% if m.notes %}<p class="note">{{ m.notes }}</p>{% endif %}
+  <div class="links">
+    <a href="{{ dash }}">Grafana dashboard</a>
+    <a href="{{ url_for('download', log_id=m.id) }}">Download CSV</a>
+    <a href="{{ url_for('index') }}">All logs</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="card">
+    <div class="controls">
+      <label>Colour</label>
+      <div class="seg" id="seg-value">
+        <button data-v="ign">Timing</button><button data-v="knock">Worst knock</button>
+        <button data-v="lambda_err">λ error</button><button data-v="lambda">Lambda</button>
+        <button data-v="boost_err">Boost error</button><button data-v="rail_pct">Rail vs target</button>
+        <button data-v="iat">IAT</button><button data-v="count">Samples</button>
+      </div>
+      <label>Load</label>
+      <div class="seg" id="seg-load"><button data-v="airmass">{{ profile.grid.load_label }}</button><button data-v="boost">Boost</button></div>
+      <label>Data</label>
+      <div class="seg" id="seg-scope"><button data-v="pulls">This log: pulls</button><button data-v="all">This log: all</button><button data-v="session" id="b-session">Session: pulls</button><button data-v="tune" id="b-tune">Same tune: pulls</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Map grid</h2>
+    <p class="note">The log binned onto the ECU map axes, laid out like the table in TunerPro: rows = load, columns = rpm. Each cell is the mean of the samples nearest that breakpoint (worst value for knock), so it lines up with the same cell in the XDF. Faded cells have fewer than <span id="minn">3</span> samples; hover or tap a cell for the count.</p>
+    <div class="gridwrap"><table id="grid" class="hm"></table></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <details class="card" id="d3">
+    <summary><h2 style="display:inline">3D views</h2> <span class="note">surface of the grid + every sample as a dot</span></summary>
+    <div id="ov" class="plot"></div>
+    <div id="sc" class="plot"></div>
+  </details>
+
+  <div class="card">
+    <h2>Pulls by rpm</h2>
+    <div class="pair">
+      <div><div class="note">Boost vs target (bar gauge)</div><div id="pb" class="plot short"></div></div>
+      <div><div class="note">Lambda vs target</div><div id="pl" class="plot short"></div></div>
+      <div><div class="note">Knock retard per cylinder (°)</div><div id="pk" class="plot short"></div></div>
+      <div><div class="note">Timing (°)</div><div id="pi" class="plot short"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Checks</h2>
+    <table id="checks"><tr><th>Pull</th><th>Rule</th><th>Status</th><th>Detail</th></tr></table>
+  </div>
+  <p class="note" style="padding-bottom:40px">PullLog {{ version }}</p>
+</main>
+
+<script src="{{ url_for('static', filename='plotly.min.js') }}"></script>
+<script>
+const S={value:"ign",load:"airmass",scope:"pulls"};
+let D=null;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function base(extra){return Object.assign({paper_bgcolor:css('--panel'),plot_bgcolor:css('--panel'),
+  font:{family:css('--font-body'),color:css('--ink'),size:12},margin:{l:50,r:20,t:10,b:45},
+  legend:{orientation:'h',y:-0.2}},extra||{})}
+function ax(t){return {title:{text:t},gridcolor:css('--line'),zerolinecolor:css('--line'),color:css('--ink')}}
+const CFG={responsive:true,displaylogo:false};
+
+function seg(id,key){const el=document.getElementById(id);
+  el.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===S[key]);
+    b.onclick=()=>{S[key]=b.dataset.v;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()}})}
+
+// colour stops per value: [position 0..1, [r,g,b]]
+const RED=[200,16,46],BLUE=[43,95,180],WHITE=[245,246,248],GREEN=[26,150,65],YEL=[250,204,40];
+const SCALES={
+  ign:{stops:[[0,RED],[0.5,YEL],[1,GREEN]],dec:1},            // low timing = red
+  knock:{stops:[[0,RED],[0.6,[244,160,140]],[1,WHITE]],dec:2,fix:[-6,0]},  // more retard = redder
+  lambda:{stops:[[0,BLUE],[0.5,WHITE],[1,RED]],dec:3,fix:[0.75,1.05]},
+  lambda_err:{stops:[[0,BLUE],[0.5,WHITE],[1,RED]],dec:3,sym:0.08},      // + lean = red
+  boost_err:{stops:[[0,BLUE],[0.5,WHITE],[1,RED]],dec:0,sym:300},        // + over target = red
+  rail_pct:{stops:[[0,RED],[0.5,WHITE],[1,BLUE]],dec:1,sym:15},          // - short = red
+  iat:{stops:[[0,BLUE],[0.5,YEL],[1,RED]],dec:0},
+  count:{stops:[[0,WHITE],[1,BLUE]],dec:0},
+};
+const MIN_N=3;
+function lerp(a,b,f){return a.map((v,i)=>Math.round(v+(b[i]-v)*f))}
+function colourAt(st,f){f=Math.max(0,Math.min(1,f));for(let i=1;i<st.length;i++)if(f<=st[i][0]){
+  const a=st[i-1],b=st[i];return lerp(a[1],b[1],(f-a[0])/((b[0]-a[0])||1))}return st[st.length-1][1]}
+function range(sc,vals){if(sc.fix)return sc.fix;if(sc.sym!==undefined){
+  const m=Math.max(sc.sym*0.25,...vals.map(Math.abs));return [-Math.min(m,sc.sym),Math.min(m,sc.sym)]}
+  const lo=Math.min(...vals),hi=Math.max(...vals);return lo===hi?[lo-1,hi+1]:[lo,hi]}
+function rgb(c){return `rgb(${c[0]},${c[1]},${c[2]})`}
+function ink(c){return (0.299*c[0]+0.587*c[1]+0.114*c[2])>150?'#111':'#fff'}
+
+function gridTable(){
+  const g=D.grids[`${S.value}|${S.load}|${S.scope}`],sc=SCALES[S.value];
+  document.getElementById('minn').textContent=MIN_N;
+  const vals=[];g.z.forEach((r,i)=>r.forEach((v,j)=>{if(v!=null&&(g.n[i][j]>=MIN_N||S.value==='count'))vals.push(v)}));
+  const [lo,hi]=vals.length?range(sc,vals):[0,1];
+  const yl=g.load_label.startsWith('boost')?'bar':'mg/stk';
+  let h=`<thead><tr><th class="corner">${yl} \\ rpm</th>`+g.x.map(x=>`<th>${x}</th>`).join('')+'</tr></thead><tbody>';
+  g.y.forEach((y,i)=>{h+=`<tr><th>${y}</th>`;
+    g.x.forEach((x,j)=>{const v=g.z[i][j],n=g.n[i][j];
+      if(v==null){h+=`<td class="empty" title="${x} rpm · ${y} ${yl}: no data"></td>`;return}
+      const c=colourAt(sc.stops,(v-lo)/((hi-lo)||1));
+      h+=`<td class="${n<MIN_N&&S.value!=='count'?'thin':''}" style="background:${rgb(c)};color:${ink(c)}" title="${x} rpm · ${y} ${yl}\n${v} ${g.unit}\n${n} samples">${v.toFixed(sc.dec)}</td>`});
+    h+='</tr>'});
+  document.getElementById('grid').innerHTML=h+'</tbody>';
+  const grad=sc.stops.map(s=>`${rgb(s[1])} ${s[0]*100}%`).join(',');
+  document.getElementById('legend').innerHTML=vals.length?
+    `<span>${lo.toFixed(sc.dec)}</span><span class="bar" style="background:linear-gradient(90deg,${grad})"></span><span>${hi.toFixed(sc.dec)}</span><span>${g.unit} · load axis: ${g.load_label}</span>`:
+    '<span>no data for this choice</span>';
+}
+
+function overlayPlot(){
+  const g=D.grids[`${S.value}|${S.load}|${S.scope}`];
+  const hover=g.z.map((row,i)=>row.map((v,j)=>v==null?'no data':`${g.x[j]} rpm · ${g.y[i]}<br>${v} ${g.unit}<br>${g.n[i][j]} samples`));
+  Plotly.react('ov',[{type:'surface',x:g.x,y:g.y,z:g.z,colorscale:g.colorscale,reversescale:g.reversescale,
+    text:hover,hoverinfo:'text',connectgaps:false,colorbar:{title:{text:g.unit}}}],
+    base({margin:{l:0,r:0,t:0,b:0},scene:{xaxis:ax('rpm'),yaxis:ax(g.load_label),zaxis:ax(g.unit),
+      camera:{eye:{x:1.6,y:-1.6,z:0.9}}}}),CFG);
+}
+
+function sampleVal(c,i){
+  const k=[c.knock1[i],c.knock2[i],c.knock3[i],c.knock4[i]].filter(v=>v!=null);
+  switch(S.value){
+    case 'ign':return c.ign[i];
+    case 'knock':return k.length?Math.min(...k):null;
+    case 'lambda':return c.lambda[i]!=null&&c.lambda[i]<1.5?c.lambda[i]:null;
+    case 'lambda_err':return c.lambda[i]!=null&&c.lambda_sp[i]!=null&&c.lambda[i]<1.5?c.lambda[i]-c.lambda_sp[i]:null;
+    case 'boost_err':return c.map_kpa[i]!=null&&c.map_sp_kpa[i]!=null?(c.map_kpa[i]-c.map_sp_kpa[i])*10:null;
+    case 'rail_pct':return c.fp_di[i]!=null&&c.fp_di_sp[i]?(c.fp_di[i]-c.fp_di_sp[i])/c.fp_di_sp[i]*100:null;
+    case 'iat':return c.iat[i];
+    default:return 1;}
+}
+
+function scatterPlot(){
+  const c=D.cols,g=D.grids[`${S.value}|${S.load}|${S.scope}`];
+  const useBoost=g.load_label.startsWith('boost');
+  const X=[],Y=[],Z=[],T=[];
+  for(let i=0;i<c.t.length;i++){
+    if(S.scope!=='all'&&c.pull_no[i]==null)continue;
+    const ld=useBoost?c.boost_bar[i]:c.airmass[i],v=sampleVal(c,i);
+    if(c.rpm[i]==null||ld==null||v==null||c.rpm[i]<600)continue;
+    X.push(c.rpm[i]);Y.push(ld);Z.push(v);T.push(`t ${c.t[i].toFixed(2)} s${c.pull_no[i]?' · pull '+c.pull_no[i]:''}`);
+  }
+  Plotly.react('sc',[{type:'scatter3d',mode:'markers',x:X,y:Y,z:Z,text:T,
+    marker:{size:3,color:Z,colorscale:g.colorscale,reversescale:g.reversescale,colorbar:{title:{text:g.unit}}},
+    hovertemplate:'%{x:.0f} rpm<br>%{y:.2f}<br>%{z:.3f} '+g.unit+'<br>%{text}<extra></extra>'}],
+    base({margin:{l:0,r:0,t:0,b:0},scene:{xaxis:ax('rpm'),yaxis:ax(g.load_label),zaxis:ax(g.unit),camera:{eye:{x:1.6,y:-1.6,z:0.9}}}}),CFG);
+}
+
+function pullPlots(){
+  const c=D.cols,pal=['#3358d4','#c26a06','#0a9184','#c0392b','#7b3fbf','#5a6572'];
+  const by={};c.t.forEach((t,i)=>{const p=c.pull_no[i];if(p==null)return;(by[p]=by[p]||[]).push(i)});
+  const tr={pb:[],pl:[],pk:[],pi:[]};
+  Object.keys(by).forEach((p,n)=>{const I=by[p],col=pal[n%pal.length],x=I.map(i=>c.rpm[i]);
+    const amb=i=>(c.map_kpa[i]!=null&&c.boost_bar[i]!=null)?c.map_kpa[i]-c.boost_bar[i]*100:101.3;
+    tr.pb.push({x,y:I.map(i=>c.boost_bar[i]),name:`pull ${p}`,line:{color:col}},
+      {x,y:I.map(i=>c.map_sp_kpa[i]!=null?(c.map_sp_kpa[i]-amb(i))/100:null),name:`pull ${p} target`,line:{color:col,dash:'dash'}});
+    tr.pl.push({x,y:I.map(i=>c.lambda[i]),name:`pull ${p}`,line:{color:col}},
+      {x,y:I.map(i=>c.lambda_sp[i]),name:`target ${p}`,line:{color:col,dash:'dash'}});
+    [1,2,3,4].forEach(k=>tr.pk.push({x,y:I.map(i=>c['knock'+k][i]),name:`p${p} cyl ${k}`,line:{color:col,width:1}}));
+    tr.pi.push({x,y:I.map(i=>c.ign[i]),name:`pull ${p}`,line:{color:col}});
+  });
+  const empty=Object.keys(by).length===0;
+  for(const [id,yt] of [['pb','bar'],['pl','lambda'],['pk','°'],['pi','°']]){
+    const lay=base({xaxis:ax('rpm'),yaxis:ax(yt),showlegend:id!=='pk'});
+    if(id==='pl')lay.yaxis.range=[0.7,1.2];
+    if(id==='pk')lay.shapes=[{type:'line',xref:'paper',x0:0,x1:1,y0:-3,y1:-3,line:{color:'#c0392b',dash:'dot'}}];
+    if(empty)lay.annotations=[{text:'no full-load pull in this log',showarrow:false,xref:'paper',yref:'paper',x:.5,y:.5}];
+    Plotly.react(id,tr[id].map(t=>Object.assign({type:'scatter',mode:'lines'},t)),lay,CFG);
+  }
+}
+
+function checksTable(){
+  const t=document.getElementById('checks');
+  D.checks.forEach(r=>{const tr=t.insertRow();
+    tr.innerHTML=`<td>${r.pull_no??'all'}</td><td>${r.rule}</td><td><span class="b ${r.status}">${r.status.toUpperCase()}</span></td><td></td>`;
+    tr.cells[3].textContent=r.detail||''})}
+
+function draw(){if(!D)return;gridTable();if(document.getElementById('d3').open){overlayPlot();scatterPlot()}}
+document.getElementById('d3').addEventListener('toggle',draw);
+['seg-value:value','seg-load:load','seg-scope:scope'].forEach(s=>{const [id,k]=s.split(':');seg(id,k)});
+fetch('{{ url_for("chart_data", log_id=m.id) }}').then(r=>r.json()).then(d=>{D=d;
+  if(!d.pulls.length){S.scope='all';seg('seg-scope','scope')}
+  const ps=document.getElementById('b-session'),pt=document.getElementById('b-tune');
+  if(ps)ps.textContent=`Session: pulls (${d.pooled.session} logs)`;if(pt)pt.textContent=`Same tune: pulls (${d.pooled.tune} logs)`;
+  draw();pullPlots();checksTable()});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{draw();pullPlots()});
+</script>
+</body>
+</html>

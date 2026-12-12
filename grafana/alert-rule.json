@@ -1,0 +1,62 @@
+{
+ "uid": "pulllog-check-fail",
+ "title": "PullLog | a log failed a stop rule",
+ "ruleGroup": "pulllog",
+ "condition": "C",
+ "for": "0s",
+ "noDataState": "OK",
+ "execErrState": "Error",
+ "labels": {
+  "component": "pulllog",
+  "severity": "warning"
+ },
+ "annotations": {
+  "summary": "Log {{ $labels.log }} ({{ $labels.tune }}) failed: {{ $labels.failed }}",
+  "description": "A log just uploaded to PullLog broke a stop rule (by default: knock held at -3 deg or worse, lambda off target by more than 0.03, low-pressure fuel or rail more than 10% under target, boost more than 150 hPa over target). Back off before the next pull. Open it from the PullLog dashboard (log id {{ $labels.log_id }}). Resolves by itself 30 min after the upload.",
+  "dashboardUid": "pulllog"
+ },
+ "data": [
+  {
+   "refId": "A",
+   "datasourceUid": "pulllog",
+   "relativeTimeRange": {
+    "from": 600,
+    "to": 0
+   },
+   "model": {
+    "refId": "A",
+    "rawSql": "SELECT l.id::text AS log_id, l.filename AS log, coalesce(l.tune, '-') AS tune,\n       string_agg(DISTINCT c.rule, ', ') AS failed,\n       ((ceil(l.duration_s + 1) * 1000)::bigint)::text AS to_ms,\n       count(*)::float AS value\nFROM logs l JOIN checks c ON c.log_id = l.id AND c.pull_no IS NULL AND c.status = 'fail'\nWHERE l.notify AND l.ingested_at > now() - interval '30 minutes'\nGROUP BY l.id",
+    "format": "table",
+    "rawQuery": true,
+    "editorMode": "code",
+    "intervalMs": 1000,
+    "maxDataPoints": 43200
+   }
+  },
+  {
+   "refId": "C",
+   "datasourceUid": "__expr__",
+   "relativeTimeRange": {
+    "from": 0,
+    "to": 0
+   },
+   "model": {
+    "refId": "C",
+    "type": "threshold",
+    "expression": "A",
+    "conditions": [
+     {
+      "evaluator": {
+       "params": [
+        0
+       ],
+       "type": "gt"
+      }
+     }
+    ],
+    "intervalMs": 1000,
+    "maxDataPoints": 43200
+   }
+  }
+ ]
+}

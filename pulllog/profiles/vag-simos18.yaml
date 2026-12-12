@@ -1,0 +1,7 @@
+# VW/Audi/Seat/Skoda 1.8/2.0 TSI on Simos18, logged with SimosTools or DashDeck.
+title: VAG Simos18 (SimosTools / DashDeck)
+grid:
+  # base-spark map axes of a Simos18.1 calibration (rpm x airmass mg/stk), so a cell is the cell you edit
+  rpm_axis: [1000, 1250, 1500, 1750, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000]
+  load_axis: [80, 100, 150, 200, 250, 300, 350, 400, 500, 600, 700, 800, 900, 1050, 1200, 1400]
+  load_label: airmass (mg/stk), Simos18 spark map axis

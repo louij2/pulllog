@@ -1,0 +1,2622 @@
+{
+ "uid": "pulllog",
+ "title": "PullLog",
+ "tags": [
+  "pulllog",
+  "car",
+  "tuning"
+ ],
+ "timezone": "utc",
+ "editable": true,
+ "graphTooltip": 1,
+ "schemaVersion": 41,
+ "time": {
+  "from": "1970-01-01T00:00:00.000Z",
+  "to": "1970-01-01T00:03:00.000Z"
+ },
+ "timepicker": {
+  "refresh_intervals": []
+ },
+ "description": "Tuning logs from PullLog. Time axis = time since the log started, so a second log overlays for compare.",
+ "links": [
+  {
+   "title": "Fit time to the selected runs",
+   "type": "link",
+   "icon": "dashboard",
+   "targetBlank": false,
+   "url": "/d/pulllog/pulllog?${log:queryparam}&${ref:queryparam}&from=0&to=${log_to}&timezone=utc"
+  },
+  {
+   "title": "Upload a log",
+   "type": "link",
+   "icon": "external link",
+   "targetBlank": true,
+   "url": "${pulllog_url}"
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "pulllog_url",
+    "label": "PullLog address",
+    "type": "textbox",
+    "hide": 2,
+    "query": "http://localhost:8080",
+    "current": {
+     "text": "http://localhost:8080",
+     "value": "http://localhost:8080"
+    }
+   },
+   {
+    "name": "tz",
+    "label": "Time zone",
+    "type": "custom",
+    "hide": 2,
+    "query": "UTC",
+    "current": {
+     "text": "UTC",
+     "value": "UTC"
+    },
+    "options": [
+     {
+      "text": "UTC",
+      "value": "UTC",
+      "selected": true
+     }
+    ]
+   },
+   {
+    "name": "log",
+    "label": "Log",
+    "type": "query",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "pulllog"
+    },
+    "refresh": 1,
+    "sort": 0,
+    "query": "SELECT id AS __value, to_char(started_at AT TIME ZONE '${tz}','YYYY-MM-DD HH24:MI') || '  ' || coalesce(tune,'-') || '  ' || upper(status) || '  #' || id AS __text FROM logs ORDER BY coalesce(started_at, ingested_at) DESC",
+    "definition": "logs",
+    "includeAll": false,
+    "multi": true
+   },
+   {
+    "name": "ref",
+    "label": "Compare with",
+    "type": "query",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "pulllog"
+    },
+    "refresh": 1,
+    "sort": 0,
+    "query": "SELECT v AS __value, t AS __text FROM (SELECT 0 AS v, '(none)' AS t, now() + interval '100 years' AS o UNION ALL SELECT id, to_char(started_at AT TIME ZONE '${tz}','YYYY-MM-DD HH24:MI') || '  ' || coalesce(tune,'-') || '  ' || upper(status) || '  #' || id, coalesce(started_at, ingested_at) FROM logs) x ORDER BY o DESC",
+    "definition": "logs + none",
+    "includeAll": false,
+    "multi": false,
+    "current": {
+     "text": "(none)",
+     "value": "0"
+    }
+   },
+   {
+    "name": "log_to",
+    "type": "query",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "pulllog"
+    },
+    "refresh": 1,
+    "hide": 2,
+    "query": "SELECT (ceil(sum(duration_s + 2)) * 1000)::bigint FROM logs WHERE id IN (${log:csv})",
+    "definition": "runs length ms"
+   }
+  ]
+ },
+ "annotations": {
+  "list": [
+   {
+    "builtIn": 1,
+    "datasource": {
+     "type": "grafana",
+     "uid": "-- Grafana --"
+    },
+    "enable": true,
+    "hide": true,
+    "iconColor": "rgba(0, 211, 255, 1)",
+    "name": "Annotations & Alerts",
+    "type": "dashboard"
+   },
+   {
+    "name": "Check failures",
+    "enable": true,
+    "iconColor": "red",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "pulllog"
+    },
+    "target": {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT to_timestamp(sel.off + t_start) AS time, to_timestamp(sel.off + greatest(t_end, t_start)) AS timeend,\n                 'FAIL run ' || sel.run || ' ' || rule || ' (pull ' || pull_no || '): ' || detail AS text, rule AS tags\n                 FROM checks JOIN sel ON sel.sid = checks.log_id WHERE pull_no IS NOT NULL AND status = 'fail'"
+    }
+   },
+   {
+    "name": "Check warnings",
+    "enable": true,
+    "iconColor": "orange",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "pulllog"
+    },
+    "target": {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT to_timestamp(sel.off + t_start) AS time, to_timestamp(sel.off + greatest(t_end, t_start)) AS timeend,\n                 'WARN run ' || sel.run || ' ' || rule || ' (pull ' || pull_no || '): ' || detail AS text, rule AS tags\n                 FROM checks JOIN sel ON sel.sid = checks.log_id WHERE pull_no IS NOT NULL AND status = 'warn'"
+    }
+   },
+   {
+    "name": "Pulls",
+    "enable": true,
+    "iconColor": "rgba(120,120,120,0.35)",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "pulllog"
+    },
+    "target": {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT to_timestamp(sel.off + t_start) AS time, to_timestamp(sel.off + t_end) AS timeend,\n                 'Run ' || sel.run || ' pull ' || pull_no || ' (' || status || ')' AS text, 'pull' AS tags\n                 FROM pulls JOIN sel ON sel.sid = pulls.log_id"
+    }
+   },
+   {
+    "name": "Run starts",
+    "enable": true,
+    "iconColor": "purple",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "pulllog"
+    },
+    "target": {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT to_timestamp(off) AS time,\n                 'Run ' || run || ': ' || sfile || coalesce(' · ' || stune, '') ||\n                 coalesce(' · ' || to_char(sstart AT TIME ZONE '${tz}', 'YYYY-MM-DD HH24:MI'), '') AS text,\n                 'run' AS tags FROM sel"
+    }
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "table",
+   "title": "Selected logs (runs, oldest first)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT row_number() OVER (ORDER BY started_at NULLS LAST, id) AS \"run\", filename AS \"file\", to_char(started_at AT TIME ZONE '${tz}','YYYY-MM-DD HH24:MI:SS') AS \"started\",\n       round(duration_s::numeric,1) AS \"length s\", n_pulls AS \"pulls\", tune, notes, status,\n       '${pulllog_url}/logs/' || id || '/csv' AS \"csv\", '${pulllog_url}/logs/' || id || '/charts' AS \"3d\",\n       app_version AS \"app\", array_to_string(warnings, '; ') AS \"parser warnings\"\n       FROM logs WHERE id IN (${log:csv}) ORDER BY started_at NULLS LAST, id"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "inspect": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "ok": {
+            "color": "green",
+            "text": "OK",
+            "index": 0
+           },
+           "warn": {
+            "color": "orange",
+            "text": "WARN",
+            "index": 1
+           },
+           "fail": {
+            "color": "red",
+            "text": "FAIL",
+            "index": 2
+           },
+           "n/a": {
+            "color": "text",
+            "text": "n/a",
+            "index": 3
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "csv"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Download the original CSV",
+          "url": "${__value.raw}"
+         }
+        ]
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "regex",
+          "options": {
+           "pattern": ".*",
+           "result": {
+            "text": "⬇ download"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "3d"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "3D colour charts",
+          "url": "${__value.raw}",
+          "targetBlank": true
+         }
+        ]
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "regex",
+          "options": {
+           "pattern": ".*",
+           "result": {
+            "text": "◆ 3D charts"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 2,
+   "type": "table",
+   "title": "Checks (stop rules)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT sel.run AS \"run\", CASE c.rule WHEN 'knock' THEN 'Knock retard (≥3° held = FAIL)'\n                       WHEN 'lambda' THEN 'Lambda vs target (±0.03)'\n                       WHEN 'lpfp' THEN 'LPFP vs target'\n                       WHEN 'hpfp' THEN 'HPFP rail vs target'\n                       WHEN 'boost_over' THEN 'Boost overshoot (>150 hPa)'\n                       WHEN 'boost_short' THEN 'Boost short of target'\n                       WHEN 'iat' THEN 'IAT (max / creep over the session)' ELSE c.rule END AS \"check\",\n              c.status, c.detail\n       FROM checks c JOIN sel ON sel.sid = c.log_id WHERE c.pull_no IS NULL ORDER BY sel.run, c.id"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "inspect": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "ok": {
+            "color": "green",
+            "text": "OK",
+            "index": 0
+           },
+           "warn": {
+            "color": "orange",
+            "text": "WARN",
+            "index": 1
+           },
+           "fail": {
+            "color": "red",
+            "text": "FAIL",
+            "index": 2
+           },
+           "n/a": {
+            "color": "text",
+            "text": "n/a",
+            "index": 3
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "check"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 230
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "description": "One row per rule per picked log (run = its place on the time axis). Findings per pull are in the table on the right and as annotations on the graphs."
+  },
+  {
+   "id": 3,
+   "type": "table",
+   "title": "Findings per pull",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT sel.run AS \"run\", c.pull_no AS \"pull\", c.rule, c.status,\n              to_char(make_interval(secs => sel.off + c.t_start), 'HH24:MI:SS') AS \"at\", c.detail\n       FROM checks c JOIN sel ON sel.sid = c.log_id WHERE c.pull_no IS NOT NULL\n       ORDER BY CASE c.status WHEN 'fail' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END, sel.run, c.pull_no, c.t_start"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "inspect": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "ok": {
+            "color": "green",
+            "text": "OK",
+            "index": 0
+           },
+           "warn": {
+            "color": "orange",
+            "text": "WARN",
+            "index": 1
+           },
+           "fail": {
+            "color": "red",
+            "text": "FAIL",
+            "index": 2
+           },
+           "n/a": {
+            "color": "text",
+            "text": "n/a",
+            "index": 3
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "pull"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 50
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 4,
+   "type": "row",
+   "title": "Graphs",
+   "gridPos": {
+    "x": 0,
+    "y": 12,
+    "w": 24,
+    "h": 1
+   },
+   "collapsed": false,
+   "panels": []
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "RPM, pedal, throttle",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, rpm AS \"RPM\", pedal AS \"Pedal %\", tps AS \"Throttle %\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Pedal %"
+      },
+      "properties": [
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "unit",
+        "value": "percent"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Throttle %"
+      },
+      "properties": [
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "unit",
+        "value": "percent"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "RPM"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "Boost actual vs target (bar, gauge)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 13,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, (map_kpa - coalesce(amb_kpa, 101.3)) / 100.0 AS \"Boost\", (map_sp_kpa - coalesce(amb_kpa, 101.3)) / 100.0 AS \"Boost target\", (put_kpa - coalesce(amb_kpa,101.3))/100.0 AS \"PUT (pre-throttle)\", (put_sp_kpa - coalesce(amb_kpa,101.3))/100.0 AS \"PUT target\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "bar",
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Boost"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Boost target"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "PUT (pre-throttle)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "purple"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "PUT target"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "purple"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   },
+   "description": "MAP minus ambient. FAIL if MAP is more than 150 hPa over target (ignoring the moments the ECU is pulling its target down)."
+  },
+  {
+   "id": 7,
+   "type": "timeseries",
+   "title": "Knock retard per cylinder (°)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 21,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, knock1 AS \"Cyl 1\", knock2 AS \"Cyl 2\", knock3 AS \"Cyl 3\", knock4 AS \"Cyl 4\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null,
+      "thresholdsStyle": {
+       "mode": "line+area"
+      }
+     },
+     "unit": "none",
+     "decimals": 2,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": -3
+       },
+       {
+        "color": "transparent",
+        "value": -1.5
+       }
+      ]
+     },
+     "min": -8,
+     "max": 0.5
+    },
+    "overrides": []
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   },
+   "description": "Negative = timing pulled. Stop rule: steady -3° or worse on any cylinder."
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "Ignition timing (avg, °)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 21,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, ign AS \"Ignition avg\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Lambda actual vs target",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 29,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, lambda AS \"Lambda\", lambda_sp AS \"Lambda target\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none",
+     "decimals": 3,
+     "max": 1.3,
+     "min": 0.7
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Lambda"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Lambda target"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   },
+   "description": "Overrun fuel cut reads lambda 2-17; the axis is capped at 1.3."
+  },
+  {
+   "id": 10,
+   "type": "timeseries",
+   "title": "Intake temps (°C)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 29,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, iat AS \"IAT\", tat AS \"Turbo air temp\", coolant AS \"Coolant\", oil AS \"Oil\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "celsius",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "LPFP (low pressure) actual vs target",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 37,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, fp_mpi AS \"LPFP\", fp_mpi_sp AS \"LPFP target\", lpfp_duty AS \"LPFP duty %\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "bar",
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "LPFP"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "yellow"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "LPFP target"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "yellow"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "LPFP duty %"
+      },
+      "properties": [
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "unit",
+        "value": "percent"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 12,
+   "type": "timeseries",
+   "title": "HPFP rail actual vs target",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 37,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, fp_di AS \"Rail\", fp_di_sp AS \"Rail target\", hpfp_eff AS \"HPFP eff vol %\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "bar",
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Rail"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Rail target"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "HPFP eff vol %"
+      },
+      "properties": [
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "unit",
+        "value": "percent"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 13,
+   "type": "timeseries",
+   "title": "Torque requested vs actual (Nm)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 45,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, torque AS \"Torque\", torque_req AS \"Torque requested\", tq_calc AS \"Calc TQ (accel)\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none",
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Torque"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Torque requested"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 14,
+   "type": "timeseries",
+   "title": "Wastegate actual vs target (%)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 45,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, wg AS \"Wastegate\", wg_sp AS \"Wastegate target\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "percent",
+     "decimals": 1
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Wastegate target"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 15,
+   "type": "timeseries",
+   "title": "Gear and speed",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 53,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, CASE WHEN gear BETWEEN 1 AND 6 THEN gear END AS \"Gear\", speed_kmh AS \"Speed km/h\", gps_speed AS \"GPS speed\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Speed km/h"
+      },
+      "properties": [
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "unit",
+        "value": "velocitykmh"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "GPS speed"
+      },
+      "properties": [
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "unit",
+        "value": "velocitykmh"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   },
+   "description": "Some ECUs report gear 0-based or with a neutral code; values above 6 are hidden."
+  },
+  {
+   "id": 16,
+   "type": "timeseries",
+   "title": "Airflow, turbo speed, injector times",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 53,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, airmass AS \"Airmass mg/stk\", turbo_speed AS \"Turbo krpm\", inj_di_ms AS \"Inj DI ms\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Inj DI ms"
+      },
+      "properties": [
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "unit",
+        "value": "ms"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 17,
+   "type": "row",
+   "title": "Pull view (rpm on X, full-load samples only)",
+   "gridPos": {
+    "x": 0,
+    "y": 61,
+    "w": 24,
+    "h": 1
+   },
+   "collapsed": false,
+   "panels": []
+  },
+  {
+   "id": 18,
+   "type": "xychart",
+   "title": "Boost vs rpm",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 62,
+    "w": 8,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT rpm, (map_kpa - coalesce(amb_kpa, 101.3)) / 100.0 AS \"Boost\", (map_sp_kpa - coalesce(amb_kpa, 101.3)) / 100.0 AS \"Boost target\" FROM samples WHERE log_id IN (${log:csv}) AND pull_no IS NOT NULL ORDER BY pull_no, t"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "show": "points",
+      "pointSize": {
+       "fixed": 4
+      },
+      "axisPlacement": "auto"
+     },
+     "unit": "bar"
+    },
+    "overrides": []
+   },
+   "options": {
+    "mapping": "auto",
+    "series": [
+     {
+      "x": {
+       "matcher": {
+        "id": "byName",
+        "options": "rpm"
+       }
+      }
+     }
+    ],
+    "tooltip": {
+     "mode": "multi"
+    },
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    }
+   }
+  },
+  {
+   "id": 19,
+   "type": "xychart",
+   "title": "Lambda vs rpm",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 62,
+    "w": 8,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT rpm, lambda AS \"Lambda\", lambda_sp AS \"Lambda target\" FROM samples WHERE log_id IN (${log:csv}) AND pull_no IS NOT NULL ORDER BY pull_no, t"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "show": "points",
+      "pointSize": {
+       "fixed": 4
+      },
+      "axisPlacement": "auto"
+     },
+     "unit": "none"
+    },
+    "overrides": []
+   },
+   "options": {
+    "mapping": "auto",
+    "series": [
+     {
+      "x": {
+       "matcher": {
+        "id": "byName",
+        "options": "rpm"
+       }
+      }
+     }
+    ],
+    "tooltip": {
+     "mode": "multi"
+    },
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    }
+   }
+  },
+  {
+   "id": 20,
+   "type": "xychart",
+   "title": "Knock + ignition vs rpm",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 62,
+    "w": 8,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT rpm, knock1 AS \"Cyl 1\", knock2 AS \"Cyl 2\", knock3 AS \"Cyl 3\", knock4 AS \"Cyl 4\", ign AS \"Ignition\" FROM samples WHERE log_id IN (${log:csv}) AND pull_no IS NOT NULL ORDER BY pull_no, t"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "show": "points",
+      "pointSize": {
+       "fixed": 4
+      },
+      "axisPlacement": "auto"
+     },
+     "unit": "none"
+    },
+    "overrides": []
+   },
+   "options": {
+    "mapping": "auto",
+    "series": [
+     {
+      "x": {
+       "matcher": {
+        "id": "byName",
+        "options": "rpm"
+       }
+      }
+     }
+    ],
+    "tooltip": {
+     "mode": "multi"
+    },
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    }
+   }
+  },
+  {
+   "id": 21,
+   "type": "table",
+   "title": "Pulls in this log",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 71,
+    "w": 24,
+    "h": 6
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT sel.run AS \"run\", pull_no AS \"pull\", status, gear,\n              to_char(make_interval(secs => sel.off + t_start), 'HH24:MI:SS') AS \"at\",\n              round(rpm_start) AS \"rpm from\", round(rpm_end) AS \"rpm to\",\n              round(boost_max_bar::numeric, 2) AS \"boost max bar\",\n              round((boost_err_max_kpa*10)::numeric) AS \"max over target hPa\",\n              round(lambda_min::numeric, 3) AS \"lambda min\", round(lambda_dev_max::numeric, 3) AS \"max |λ-target|\",\n              round(least(knock1_min, knock2_min, knock3_min, knock4_min)::numeric, 2) AS \"worst knock °\",\n              round(knock1_min::numeric,2) AS \"k1\", round(knock2_min::numeric,2) AS \"k2\",\n              round(knock3_min::numeric,2) AS \"k3\", round(knock4_min::numeric,2) AS \"k4\",\n              round(iat_start::numeric,1) AS \"IAT start\", round(iat_max::numeric,1) AS \"IAT max\",\n              round(fp_mpi_min::numeric,2) AS \"LPFP min\", round(fp_di_min::numeric) AS \"rail min\",\n              round(torque_req_max) AS \"tq req max\", round(torque_max) AS \"tq max\"\n       FROM pulls JOIN sel ON sel.sid = pulls.log_id ORDER BY sel.run, pull_no"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "inspect": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "ok": {
+            "color": "green",
+            "text": "OK",
+            "index": 0
+           },
+           "warn": {
+            "color": "orange",
+            "text": "WARN",
+            "index": 1
+           },
+           "fail": {
+            "color": "red",
+            "text": "FAIL",
+            "index": 2
+           },
+           "n/a": {
+            "color": "text",
+            "text": "n/a",
+            "index": 3
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 22,
+   "type": "row",
+   "title": "Compare with another log (pick “compare with”)",
+   "gridPos": {
+    "x": 0,
+    "y": 77,
+    "w": 24,
+    "h": 1
+   },
+   "collapsed": false,
+   "panels": []
+  },
+  {
+   "id": 23,
+   "type": "timeseries",
+   "title": "Compare: boost (bar)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 78,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, (map_kpa - coalesce(amb_kpa, 101.3)) / 100.0 AS \"this log\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT ts AS time, (map_kpa - coalesce(amb_kpa, 101.3)) / 100.0 AS \"compare\" FROM samples WHERE log_id = $ref AND $ref <> 0 ORDER BY ts"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "bar",
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "this log"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "compare"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 24,
+   "type": "timeseries",
+   "title": "Compare: RPM",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 78,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, rpm AS \"this log\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT ts AS time, rpm AS \"compare\" FROM samples WHERE log_id = $ref AND $ref <> 0 ORDER BY ts"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none",
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "this log"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "compare"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 25,
+   "type": "timeseries",
+   "title": "Compare: worst knock (°)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 86,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, least(knock1, knock2, knock3, knock4) AS \"this log\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT ts AS time, least(knock1, knock2, knock3, knock4) AS \"compare\" FROM samples WHERE log_id = $ref AND $ref <> 0 ORDER BY ts"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none",
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "this log"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "compare"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 26,
+   "type": "timeseries",
+   "title": "Compare: lambda",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 86,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH sel AS (SELECT id AS sid, filename AS sfile, tune AS stune, started_at AS sstart, coalesce(sum(duration_s + 2) OVER (ORDER BY started_at NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS off, row_number() OVER (ORDER BY started_at NULLS LAST, id) AS run FROM logs WHERE id IN (${log:csv})) SELECT s.ts + make_interval(secs => sel.off) AS time, lambda AS \"this log\" FROM samples s JOIN sel ON sel.sid = s.log_id ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT ts AS time, lambda AS \"compare\" FROM samples WHERE log_id = $ref AND $ref <> 0 ORDER BY ts"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 1000,
+      "axisSoftMin": null
+     },
+     "unit": "none",
+     "decimals": 2,
+     "min": 0.7,
+     "max": 1.3
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "this log"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "compare"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    },
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    }
+   }
+  },
+  {
+   "id": 27,
+   "type": "row",
+   "title": "All logs",
+   "gridPos": {
+    "x": 0,
+    "y": 94,
+    "w": 24,
+    "h": 1
+   },
+   "collapsed": false,
+   "panels": []
+  },
+  {
+   "id": 28,
+   "type": "table",
+   "title": "Logs (click a name to open it, ⬇ for the original CSV)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pulllog"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 95,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pulllog"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT id, filename AS \"log\", to_char(started_at AT TIME ZONE '${tz}','YYYY-MM-DD HH24:MI') AS \"started\",\n       round(duration_s::numeric) AS \"s\", n_pulls AS \"pulls\", tune, status, notes, source,\n       '${pulllog_url}/logs/' || id || '/charts' AS \"3d\",\n       '${pulllog_url}/logs/' || id || '/csv' AS \"csv\", (ceil(duration_s + 1) * 1000)::bigint AS to_ms\n       FROM logs ORDER BY coalesce(started_at, ingested_at) DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "inspect": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "ok": {
+            "color": "green",
+            "text": "OK",
+            "index": 0
+           },
+           "warn": {
+            "color": "orange",
+            "text": "WARN",
+            "index": 1
+           },
+           "fail": {
+            "color": "red",
+            "text": "FAIL",
+            "index": 2
+           },
+           "n/a": {
+            "color": "text",
+            "text": "n/a",
+            "index": 3
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "log"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open this log",
+          "url": "/d/pulllog/pulllog?var-log=${__data.fields.id}&var-ref=${ref}&from=0&to=${__data.fields.to_ms}&timezone=utc"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "csv"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Download the original CSV",
+          "url": "${__value.raw}"
+         }
+        ]
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "regex",
+          "options": {
+           "pattern": ".*",
+           "result": {
+            "text": "⬇ CSV"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "3d"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "3D colour charts",
+          "url": "${__value.raw}",
+          "targetBlank": true
+         }
+        ]
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "regex",
+          "options": {
+           "pattern": ".*",
+           "result": {
+            "text": "◆ 3D"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "to_ms"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "id"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 50
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  }
+ ]
+}

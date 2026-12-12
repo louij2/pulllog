@@ -1,0 +1,30 @@
+# Defaults every profile starts from. A profile only lists what it changes.
+title: Base
+# Extra header names per canonical column (on top of the built-in names in columns.py).
+aliases: {}
+# A pull = pedal at or above pedal_min and rpm at or above rpm_min for at least min_s seconds.
+pull:
+  pedal_min: 80.0
+  rpm_min: 2000.0
+  min_s: 1.0
+  merge_gap_s: 0.3
+# Check thresholds. Set enabled: false to switch a check off. A check whose columns are not in the
+# log shows n/a, so a profile for a car that doesn't log knock needs no change.
+rules:
+  knock:       {enabled: true, fail_deg: -3.0, hold_s: 0.5, event_deg: -1.5, events_warn: 3}
+  lambda:      {enabled: true, max_dev: 0.03, hold_s: 0.5, skip_s: 0.5}
+  lpfp:        {enabled: true, fail_frac: 0.10, warn_frac: 0.05, hold_s: 0.5, warn_hold_s: 0.2}
+  hpfp:        {enabled: true, fail_frac: 0.10, warn_frac: 0.05, hold_s: 0.5, warn_hold_s: 0.2}
+  boost_over:  {enabled: true, max_kpa: 15.0, hold_s: 0.2}
+  boost_short: {enabled: true, max_kpa: 20.0, hold_s: 1.0, rpm_min: 4000.0}
+  iat:         {enabled: true, creep_pulls: 3, creep_deg: 5.0, max_c: 55.0}
+# Ignore overshoot/lean while the ECU pulls its boost target down (rev limiter, shifts, torque cuts):
+# MAP and lambda lag the target there and read as faults that aren't.
+backing_off: {drop_kpa: 10.0, window_s: 0.5}
+# Map grid (the heat-map page): rpm across, load down. load = airmass when logged, else boost.
+grid:
+  rpm_axis: [1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000]
+  load_col: airmass
+  load_axis: [100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200]
+  load_label: airmass (mg/stk)
+  boost_axis: [-0.5, 0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]

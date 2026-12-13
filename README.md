@@ -85,7 +85,17 @@ Then import `grafana/dashboard.json`, using a PostgreSQL datasource with uid `pu
 the read-only role. You can also copy `deploy/grafana/provisioning` into your Grafana.
 
 **Unraid:** a Community Applications template is in [`unraid/pulllog.xml`](unraid/pulllog.xml).
-Use it with the postgresql17 app.
+Use it with the postgresql17 app. Create the database once, in that container's console
+(`psql -U postgres`), with your own passwords:
+
+```sql
+CREATE ROLE pulllog LOGIN PASSWORD 'change-me';
+CREATE DATABASE pulllog OWNER pulllog;
+CREATE ROLE pulllog_ro LOGIN PASSWORD 'change-me-too';  -- only if you use Grafana
+```
+
+Then set `DATABASE_URL=postgresql://pulllog:change-me@<postgres host>:5432/pulllog` and, for
+Grafana, `GRAFANA_RO_ROLE=pulllog_ro`. PullLog makes its own tables on first start.
 
 ### Settings (environment)
 

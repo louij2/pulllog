@@ -7,6 +7,14 @@ Grafana, where logs line up from 00:00 so you can lay one run over another.
 
 It's self-hosted: your logs stay on your own server.
 
+![Map grid: the demo log binned onto the Simos18 spark map axes, cycling through timing, knock, lambda error, boost error and sample count](docs/screens/map-grid.gif)
+
+| Logs page | One log: checks, map grid, pulls by rpm |
+|---|---|
+| [![Logs page](docs/screens/logs.png)](docs/screens/logs.png) | [![Knock demo log](docs/screens/log-knock.png)](docs/screens/log-knock.png) |
+
+The screenshots use the bundled demo logs (set `PULLLOG_DEMO=1`). The knock and lean faults in the demo copies are made up.
+
 > Status: early (0.1). It's built for the VW/Audi Simos18 world (SimosTools and DashDeck logs)
 > first, with a generic OBD-II profile for everything else. Profiles for more ECUs and loggers are
 > welcome.

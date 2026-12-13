@@ -1,0 +1,16 @@
+apiVersion: 1
+datasources:
+  - name: PullLog
+    uid: pulllog
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: db:5432
+    user: pulllog_ro
+    jsonData:
+      database: pulllog
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: false
+      maxOpenConns: 5
+    secureJsonData:
+      password: $PULLLOG_RO_PASSWORD

@@ -1,21 +1,7 @@
 # Any car logged over plain OBD-II (Torque, Car Scanner, OBDLink and similar CSV exports with a
-# "Time" first column). Standard OBD-II has no knock, measured lambda or rail target, so those
+# "Time" first column). The OBD-II column names live in base.yaml, so every profile reads them. Standard OBD-II has no knock, measured lambda or rail target, so those
 # checks show n/a; pulls, boost and IAT still work. The grid uses rpm x boost.
 title: Generic OBD-II
-aliases:
-  rpm: ["Engine RPM"]
-  pedal: ["Accelerator Pedal Position D", "Relative Accelerator Pedal Position"]
-  tps: ["Throttle Position", "Absolute Throttle Position"]
-  map_kpa: ["Intake Manifold Absolute Pressure", "Intake Manifold Pressure"]
-  amb_kpa: ["Barometric Pressure"]
-  ign: ["Timing Advance"]
-  iat: ["Intake Air Temperature"]
-  coolant: ["Engine Coolant Temperature"]
-  speed_kmh: ["Vehicle Speed", "Speed (OBD)"]
-  stft: ["Short Term Fuel Trim Bank 1"]
-  ltft: ["Long Term Fuel Trim Bank 1"]
-  lambda_sp: ["Commanded Equivalence Ratio"]
-  airflow: ["MAF Air Flow Rate"]
 pull:
   pedal_min: 90.0
 grid:

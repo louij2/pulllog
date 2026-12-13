@@ -1,7 +1,21 @@
 # Defaults every profile starts from. A profile only lists what it changes.
 title: Base
-# Extra header names per canonical column (on top of the built-in names in columns.py).
-aliases: {}
+# Extra header names per canonical column (on top of the built-in names in columns.py). These are the
+# standard OBD-II names most phone apps export, so any profile reads plain OBD-II CSVs too.
+aliases:
+  rpm: ["Engine RPM"]
+  pedal: ["Accelerator Pedal Position D", "Relative Accelerator Pedal Position"]
+  tps: ["Throttle Position", "Absolute Throttle Position"]
+  map_kpa: ["Intake Manifold Absolute Pressure", "Intake Manifold Pressure"]
+  amb_kpa: ["Barometric Pressure"]
+  ign: ["Timing Advance"]
+  iat: ["Intake Air Temperature"]
+  coolant: ["Engine Coolant Temperature"]
+  speed_kmh: ["Vehicle Speed", "Speed (OBD)"]
+  stft: ["Short Term Fuel Trim Bank 1"]
+  ltft: ["Long Term Fuel Trim Bank 1"]
+  lambda_sp: ["Commanded Equivalence Ratio"]
+  airflow: ["MAF Air Flow Rate"]
 # A pull = pedal at or above pedal_min and rpm at or above rpm_min for at least min_s seconds.
 pull:
   pedal_min: 80.0

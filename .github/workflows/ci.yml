@@ -1,0 +1,57 @@
+# Tests on every push and PR. On a v* tag: multi-arch image (amd64 + arm64) to Docker Hub.
+# Publishing needs repo secrets DOCKERHUB_USERNAME + DOCKERHUB_TOKEN; without them the publish job is skipped.
+# Actions pinned by commit (release >= 48 h old when pinned).
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt pytest==8.3.4
+      - run: python -m pytest -q tests
+      - name: dashboard JSON is up to date
+        run: python grafana/build_dashboard.py && git diff --exit-code grafana/dashboard.json deploy/grafana/provisioning/alerting/pulllog.yaml
+
+  publish:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      HAVE_CREDS: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - name: version matches the tag
+        if: env.HAVE_CREDS == 'true'
+        run: |
+          v=$(python -c "import pulllog;print(pulllog.__version__)")
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != __version__ $v"; exit 1; }
+          echo "VER=$v" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130  # v3.7.0
+        if: env.HAVE_CREDS == 'true'
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3.12.0
+        if: env.HAVE_CREDS == 'true'
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9  # v3.7.0
+        if: env.HAVE_CREDS == 'true'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6.19.2
+        if: env.HAVE_CREDS == 'true'
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            louij2/pulllog:${{ env.VER }}
+            louij2/pulllog:latest
+      - if: env.HAVE_CREDS != 'true'
+        run: echo "DOCKERHUB_TOKEN not set; image not published"

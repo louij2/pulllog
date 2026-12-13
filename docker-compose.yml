@@ -1,0 +1,56 @@
+# PullLog + PostgreSQL + Grafana with the dashboard and alert already set up.
+#   cp .env.example .env   (set the passwords)
+#   docker compose up -d
+# PullLog: http://localhost:8080   Grafana: http://localhost:3000 (admin / GRAFANA_ADMIN_PASSWORD)
+# Set PULLLOG_DEMO=true in .env to start with four demo logs.
+services:
+  db:
+    image: postgres:17.12
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pulllog
+      POSTGRES_USER: pulllog
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      PULLLOG_RO_PASSWORD: ${RO_PASSWORD:?set RO_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./deploy/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulllog -d pulllog"]
+      interval: 10s
+      retries: 10
+
+  pulllog:
+    image: louij2/pulllog:${PULLLOG_VERSION:-0.1.0}
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["8080:8080"]
+    environment:
+      DATABASE_URL: postgresql://pulllog:${DB_PASSWORD}@db:5432/pulllog
+      GRAFANA_RO_ROLE: pulllog_ro
+      GRAFANA_URL: ${GRAFANA_PUBLIC_URL:-http://localhost:3000}
+      PULLLOG_PROFILE: ${PULLLOG_PROFILE:-vag-simos18}
+      PULLLOG_DEMO: ${PULLLOG_DEMO:-false}
+      TZ: ${TZ:-UTC}
+      WEB_PASSWORD: ${WEB_PASSWORD:-}
+    volumes:
+      - data:/data
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    depends_on: [db]
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      PULLLOG_RO_PASSWORD: ${RO_PASSWORD}
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboard.json:/var/lib/grafana/dashboards/pulllog/pulllog.json:ro
+
+volumes:
+  db:
+  data:
+  grafana:

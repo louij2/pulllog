@@ -39,16 +39,45 @@ It's self-hosted: your logs stay on your own server.
 
 ## Quick start
 
+**Everything in one go (docker compose):** PullLog, PostgreSQL and Grafana, with the datasource,
+dashboard and FAIL alert already set up.
+
+```sh
+git clone https://github.com/louij2/pulllog && cd pulllog
+cp .env.example .env        # set the three passwords; PULLLOG_DEMO=true to start with demo logs
+docker compose up -d
+```
+
+PullLog is then on http://localhost:8080, and Grafana on http://localhost:3000 (user admin, with
+`GRAFANA_ADMIN_PASSWORD`). Open **PullLog** in Grafana's dashboard list.
+
+If your browser reaches PullLog at a different address, edit the dashboard (Settings › Variables)
+and set `pulllog_url`. Set `tz` there to your time zone.
+
+Grafana alerts go to its default contact point. Point that at Discord, Telegram, email or wherever
+you like (Alerting › Contact points).
+
+**Demo data:** `PULLLOG_DEMO=true` imports four logs into an empty database:
+- one real Simos18 third-gear pull as it was logged (it trips a few checks);
+- a "healthy" copy of it;
+- two copies with a fault each (knock, lean).
+
+The three changed copies are made up, and their filenames say so.
+
+**Just the app,** next to a PostgreSQL and Grafana you already run:
+
 ```sh
 docker run -d --name pulllog -p 8080:8080 -v pulllog:/data \
-  -e DATABASE_URL=postgresql://pulllog:secret@your-postgres:5432/pulllog \
-  -e GRAFANA_URL=http://your-grafana:3000 \
+  -e DATABASE_URL=postgresql://USER:PASS@your-postgres:5432/pulllog \
+  -e GRAFANA_URL=http://your-grafana:3000 -e GRAFANA_RO_ROLE=pulllog_ro \
   louij2/pulllog
 ```
 
-PullLog needs PostgreSQL. The dashboard needs Grafana with the PostgreSQL datasource. A
-docker-compose file that brings up all three, with the dashboard already provisioned, is coming
-with the first image release.
+Then import `grafana/dashboard.json`, using a PostgreSQL datasource with uid `pulllog` that reads as
+the read-only role. You can also copy `deploy/grafana/provisioning` into your Grafana.
+
+**Unraid:** a Community Applications template is in [`unraid/pulllog.xml`](unraid/pulllog.xml).
+Use it with the postgresql17 app.
 
 ### Settings (environment)
 
@@ -62,6 +91,8 @@ with the first image release.
 | `DAV_USER` / `DAV_PASSWORD` | the web login | a separate login for the WebDAV drop |
 | `PULLLOG_OPEN_UPLOAD` | `false` | `true` lets `/api/upload` take files without a device token |
 | `GRAFANA_RO_ROLE` | | a read-only DB role to grant SELECT to (for Grafana's datasource) |
+| `PULLLOG_DEMO` | `false` | `true` imports the bundled demo logs into an empty database |
+| `DASH_UID` | `pulllog` | the Grafana dashboard uid that links open |
 | `INBOX_INTERVAL`, `INBOX_TUNE`, `INBOX_NOTIFY`, `MAX_UPLOAD_MB`, `TUNES` | | inbox and upload details |
 
 **Don't expose PullLog to the internet without `WEB_PASSWORD` and HTTPS in front of it.** A VPN
@@ -74,7 +105,9 @@ map-grid axes. Built-in profiles:
 
 - `vag-simos18`: SimosTools and DashDeck logs, with grid axes from a Simos18 spark map.
 - `generic-obd`: plain OBD-II exports with a `Time` column. Standard OBD-II has no knock or
-  targets, so those checks show n/a. Boost is worked out from MAP and baro.
+  targets, so those checks show n/a. Boost is worked out from MAP and baro, and the grid uses
+  rpm × boost. Every profile reads the standard OBD-II column names; this one also tunes the
+  pull detection and the grid for them.
 
 Your own profile starts from one of these and changes only what differs:
 
@@ -91,7 +124,7 @@ grid:
   rpm_axis: [1000, 2000, 3000, 4000, 5000, 6000, 7000]
 ```
 
-All keys are in [`pulllog/profiles/base.yaml`](pulllog/profiles/base.yaml). Any column PullLog
+All keys are in [`pulllog/profiles/base.yaml`](pulllog/profiles/base.yaml). `aliases` add to the parent's names; every other value replaces it. Any column PullLog
 doesn't know is kept, in the sample's `extra` data.
 
 ## Log formats
@@ -126,8 +159,12 @@ dashboard variables `pulllog_url` (PullLog's address as your browser sees it) an
 ```sh
 pip install -r requirements.txt pytest
 python -m pytest tests
-python grafana/build_dashboard.py
+python grafana/build_dashboard.py      # dashboard.json + the alert provisioning file
+python scripts/make_demo.py <a SimosTools log>   # rebuilds pulllog/demo/
 ```
+
+Releases: bump `pulllog/__version__`, then tag `v<version>`. CI tests it and publishes
+`louij2/pulllog:<version>` + `latest` for amd64 and arm64.
 
 ## Credits and licence
 

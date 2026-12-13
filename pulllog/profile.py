@@ -18,7 +18,14 @@ DEFAULT = "vag-simos18"
 def _merge(base, over):
     out = dict(base)
     for k, v in (over or {}).items():
-        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+        if k == "aliases" and isinstance(v, dict) and isinstance(out.get(k), dict):
+            # aliases add up: a profile's names for a column come on top of its parent's
+            merged = {c: list(n) for c, n in out[k].items()}
+            for c, n in v.items():
+                merged[c] = list(dict.fromkeys(merged.get(c, []) + list(n)))
+            out[k] = merged
+        else:
+            out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
     return out
 
 

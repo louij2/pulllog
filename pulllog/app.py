@@ -23,6 +23,9 @@ DEFAULT_TUNES = [t.strip() for t in os.environ.get("TUNES", "").split(",") if t.
 INBOX_TUNE = os.environ.get("INBOX_TUNE") or None
 INBOX_NOTIFY = os.environ.get("INBOX_NOTIFY", "true").lower() == "true"
 INBOX_INTERVAL = int(os.environ.get("INBOX_INTERVAL", "30"))
+# PULLLOG_DEMO=true: import the bundled demo logs at start when the database has no logs yet
+DEMO = os.environ.get("PULLLOG_DEMO", "false").lower() == "true"
+DEMO_DIR = Path(__file__).parent / "demo"
 MAX_MB = int(os.environ.get("MAX_UPLOAD_MB", "64"))
 # Optional login for the web pages (Basic auth). The device API (/api/*, token) and /healthz don't use it.
 WEB_USER = os.environ.get("WEB_USER", "pulllog")
@@ -184,6 +187,22 @@ def _ingest_inbox(p):
         return d.log_id
 
 
+def load_demo():
+    """Import pulllog/demo/*.csv once, into an empty database, tagged as demo data."""
+    try:
+        if store.recent(1):
+            return
+        for p in sorted(DEMO_DIR.glob("*.csv")):
+            try:
+                store.ingest(p.read_bytes(), p.name, DATA_DIR, source="demo", tune="demo", notify=False,
+                             notes="bundled demo log (faults in the knock/lean copies are made up)")
+            except store.Duplicate:
+                pass
+        log.info("demo logs imported")
+    except Exception:
+        log.exception("demo import failed")
+
+
 def main_app():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     for _ in range(30):
@@ -193,6 +212,8 @@ def main_app():
         except Exception as e:  # postgres not up yet after a reboot
             log.warning("db not ready: %s", e)
             time.sleep(5)
+    if DEMO:
+        load_demo()
     prof = profile.active()  # fail at start, not on the first upload, if PULLLOG_PROFILE is wrong
     log.info("profile %s (%s)", prof["name"], prof.get("title", ""))
     threading.Thread(target=inbox_loop, daemon=True, name="inbox").start()

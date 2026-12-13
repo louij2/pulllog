@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>pulllog</Name>
+  <Repository>louij2/pulllog:latest</Repository>
+  <Registry>https://hub.docker.com/r/louij2/pulllog</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/louij2/pulllog/issues</Support>
+  <Project>https://github.com/louij2/pulllog</Project>
+  <ReadMe>https://raw.githubusercontent.com/louij2/pulllog/main/README.md</ReadMe>
+  <Overview>PullLog: tuning-log checks and Grafana dashboards for car datalogs. Upload CSV logs (SimosTools, DashDeck, OBD-II exports); every full-throttle pull is checked for knock, lambda vs target, fuel pressure, boost and intake temps, then opened in Grafana where runs overlay from 00:00. Needs PostgreSQL (e.g. the postgresql17 app) and, for the dashboard, Grafana with the files in the project's deploy/grafana folder.</Overview>
+  <Category>Tools: Other</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/louij2/unraid-templates/master/templates/pulllog.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/louij2/pulllog/main/pulllog/static/icon-256.png</Icon>
+  <ExtraParams>--restart=unless-stopped --memory=512m</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>A PostgreSQL database and user for PullLog (and a read-only role for Grafana, see the README).</Requires>
+  <Config Name="Web UI port" Target="8080" Default="8080" Mode="tcp" Description="PullLog's web page and API." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/pulllog" Mode="rw" Description="Original CSVs, device tokens, the inbox folder, your own profile files." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/pulllog</Config>
+  <Config Name="DATABASE_URL" Target="DATABASE_URL" Default="" Mode="" Description="PostgreSQL connection string: postgresql://USER:PASS@HOST:5432/pulllog" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="PULLLOG_PROFILE" Target="PULLLOG_PROFILE" Default="vag-simos18" Mode="" Description="Built-in profile (vag-simos18, generic-obd) or the path to your own YAML, e.g. /data/my-car.yaml." Type="Variable" Display="always" Required="false" Mask="false">vag-simos18</Config>
+  <Config Name="GRAFANA_URL" Target="GRAFANA_URL" Default="http://[IP]:3000" Mode="" Description="Grafana as your browser reaches it (for the 'open in Grafana' links)." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="WEB_PASSWORD" Target="WEB_PASSWORD" Default="" Mode="" Description="Login for the web pages (user 'pulllog'). Set it if PullLog is reachable beyond your LAN." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="TZ" Target="TZ" Default="UTC" Mode="" Description="Time zone of your logging phone's clock (log filenames are local time)." Type="Variable" Display="advanced" Required="false" Mask="false">UTC</Config>
+  <Config Name="GRAFANA_RO_ROLE" Target="GRAFANA_RO_ROLE" Default="" Mode="" Description="Read-only database role that Grafana uses; PullLog grants it SELECT on its tables." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="PULLLOG_DEMO" Target="PULLLOG_DEMO" Default="false" Mode="" Description="true = import four demo logs into an empty database." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+</Container>

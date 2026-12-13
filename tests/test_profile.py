@@ -68,3 +68,16 @@ def test_time_column_must_be_seconds_or_ms():
     with pytest.raises(NotALog, match="expected 'Time'"):
         parse(b"Time (min),RPM (rpm)\n0,1000\n", "x.csv")
     assert parse(b"Time (s),RPM (rpm)\n0,1000\n0.5,1100\n", "x.csv")["samples"][1]["t"] == 0.5
+
+
+def test_aliases_add_to_the_parent(tmp_path, use_profile):
+    f = tmp_path / "mine.yaml"
+    f.write_text("extends: vag-simos18\naliases:\n  map_kpa: [Manifold Pressure]\n")
+    p = use_profile(f)
+    assert p["aliases"]["map_kpa"] == ["Intake Manifold Absolute Pressure", "Intake Manifold Pressure", "Manifold Pressure"]
+    assert p["aliases"]["rpm"] == ["Engine RPM"]
+
+
+def test_obd_names_work_on_the_default_profile():
+    p = parse(obd_log(), "x.csv")
+    assert {"rpm", "pedal", "map_kpa", "iat"} <= set(p["columns"])
